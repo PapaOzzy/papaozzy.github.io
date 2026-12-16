@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trassenwerk 3D Jarvis</title>
+<meta name="claude:search" content="Trassenwerk 3D Jarvis ist ein 3D-Arbeitstisch im Browser, auf dem man Stabwerke wie Gittermaste oder Fachwerkbrücken aus einer Profiltabelle zusammenstellt, Materialien wie Stahl, Beton, Aluminium oder Kunststoff zuweist und mit einer einfachen Finite-Elemente-Fachwerkberechnung Kräfte, Auslastung und Verformung sieht. Dunkle Holo-Oberfläche in Türkis, das Modell dreht man mit Maus oder Fingern.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#061319;--bg2:#0b1f27;--bg3:#102b35;--ink:#e2f7fb;--mut:#8db0ba;--line:#1e4350;--acc:#4fe3f4;--hot:#ff7a59}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Chakra Petch',system-ui,sans-serif;font-weight:600;margin:0;line-height:1.05}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;padding:14px 18px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#082029,#061319)}
+header h1{font-size:34px;color:var(--acc)}
+header p{margin:0;color:var(--mut);font-size:14px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:calc(100vh - 68px)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;min-height:58vh;background:radial-gradient(ellipse at 50% 30%,#0e3340 0%,#061319 70%)}
+#view{position:absolute;inset:0;touch-action:none}
+#view canvas{display:block}
+.hud{position:absolute;left:12px;top:12px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none;max-width:calc(100% - 24px)}
+.hud div{background:#061319cc;border:1px solid var(--line);border-left:3px solid var(--acc);padding:6px 10px;border-radius:6px}
+.hud small{display:block;color:var(--mut);font-size:13px}
+.hud b{font-family:'Chakra Petch',sans-serif;font-size:22px}
+.scale{position:absolute;left:12px;right:12px;bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);pointer-events:none}
+.scale i{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,hsl(170 80% 50%),hsl(85 85% 52%),hsl(40 95% 55%),hsl(0 90% 58%))}
+.stage::before,.stage::after{content:'';position:absolute;width:34px;height:34px;border:2px solid var(--acc);pointer-events:none;opacity:.7;z-index:1}
+.stage::before{right:10px;bottom:34px;border-left:0;border-top:0}.stage::after{right:10px;top:10px;border-left:0;border-bottom:0}
+.meetbtn{position:absolute;right:12px;bottom:40px;z-index:2;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--acc);background:#061319dd;color:var(--acc);cursor:pointer;font-family:'Chakra Petch',sans-serif}
+body.meet header,body.meet aside{display:none}
+body.meet main{grid-template-columns:1fr;min-height:100vh}
+body.meet .stage{min-height:100vh}
+body.meet .hud b{font-size:clamp(26px,4vw,48px)}body.meet .hud small{font-size:clamp(14px,1.6vw,20px)}
+body.meet .hud div{padding:10px 16px}
+.cap{position:absolute;left:12px;bottom:40px;font-family:'Chakra Petch',sans-serif;font-size:clamp(22px,3.4vw,44px);color:var(--acc);display:none;pointer-events:none}
+body.meet .cap{display:block}
+.undo{position:absolute;left:12px;bottom:40px;z-index:2;display:flex;gap:6px}
+.undo button{min-height:44px;min-width:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#061319dd;color:var(--ink);cursor:pointer;font-family:'Chakra Petch',sans-serif}
+.undo button:disabled{opacity:.35;cursor:default}
+body.meet .undo{display:none}
+.hl{display:grid;gap:4px;max-height:260px;overflow-y:auto}
+.hl button{display:flex;justify-content:space-between;gap:8px;text-align:start;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg3);cursor:pointer;font-size:14px}
+.hl button[aria-current=true]{border-color:var(--acc);background:#0f3e48}
+.hl button.fut{opacity:.5}
+.hl small{color:var(--mut)}
+.handbtn{position:absolute;right:12px;top:54px;z-index:2;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--acc);background:#061319dd;color:var(--acc);cursor:pointer;font-family:'Chakra Petch',sans-serif}
+.handbtn.on{background:var(--acc);color:#04141a}
+#hcv{position:absolute;right:12px;bottom:92px;width:132px;aspect-ratio:4/3;border:1px solid var(--acc);border-radius:8px;background:#000;display:none;z-index:2}
+#hcur{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border:2px solid var(--acc);border-radius:50%;pointer-events:none;display:none;z-index:3;box-shadow:0 0 12px var(--acc)}
+#hcur.pinch{background:var(--hot);border-color:var(--hot)}
+.hmsg{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#061319ee;border:1px solid var(--acc);padding:6px 12px;border-radius:8px;font-size:14px;display:none;z-index:3;max-width:80%}
+body.meet .handbtn{top:12px}
+.warn{position:absolute;right:12px;top:12px;background:#3a0f12;border:1px solid #ff3b4a;color:#ffd6d9;padding:6px 10px;border-radius:6px;font-size:14px;display:none}
+</style>
+<header><h1>Trassenwerk 3D Jarvis</h1><p>Gemeinsamer 3D-Arbeitstisch · Prototyp 0.1 · Kern: Knoten, Stäbe, Material, Lager, Lasten</p></header>
+<style>
+.jv{display:grid;gap:6px;padding:10px 18px;border-bottom:1px solid var(--line);background:#071a21}
+.jv form{display:flex;gap:8px}
+.jv input{flex:1;min-height:48px;border-radius:24px;border:1px solid var(--acc);background:#04141a;padding:0 18px;font-size:16px;box-shadow:0 0 18px #4fe3f433}
+.jv button{min-height:48px;min-width:48px;border-radius:24px;border:1px solid var(--acc);background:#0f3e48;color:var(--acc);cursor:pointer;font-family:'Chakra Petch',sans-serif;padding:0 16px}
+.jv button.on{background:var(--acc);color:#04141a;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px #4fe3f422}}
+.jv .log{font-size:14px;color:var(--mut);min-height:1.5em}.jv .log b{color:var(--acc);font-weight:600}
+body.meet .jv{display:none}
+</style>
+<section class="jv" aria-label="Jarvis">
+<form id="jf"><button type="button" id="mic" hidden aria-label="Mikrofon">🎙</button><input id="jq" autocomplete="off" placeholder="Jarvis, …  z. B. „Mast 4 Meter höher“, „Diagonalen in Aluminium“, „3 Schritte zurück“" aria-label="Befehl an Jarvis"><button id="js">Los</button></form>
+<div class="log" id="jlog">Sprich oder tippe einen Befehl. Auf dem Handy geht auch das Mikrofon der Tastatur.</div>
+</section>
+<main>
+<section class="stage">
+<div id="layers" style="position:absolute;inset:0;pointer-events:none"></div>
+<div id="view"></div>
+<div class="hud" id="hud"></div>
+<div class="warn" id="warn">Modell ist beweglich (Mechanismus) – Aussteifung prüfen</div>
+<div class="cap" id="cap"></div>
+<button class="handbtn" id="hand">✋ Hand</button><canvas id="hcv" width="320" height="240"></canvas><div id="hcur"></div><div class="hmsg" id="hmsg"></div>
+<div class="undo"><button id="un" aria-label="Einen Schritt zurück">↶ Zurück</button><button id="re" aria-label="Einen Schritt vor">Vor ↷</button></div>
+<button class="meetbtn" id="meet">Beamer-Modus</button>
+<div class="scale" id="scale"><span>0 %</span><i></i><span>100 % Auslastung</span></div>
+</section>
+<style>
+aside{border-left:1px solid var(--line);background:var(--bg2);padding:14px 16px 28px;display:grid;gap:18px;align-content:start}
+@media(max-width:900px){aside{border-left:0;border-top:1px solid var(--line)}}
+aside h2{font-size:19px;color:var(--acc);margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button,.seg button,.btn{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg3);cursor:pointer}
+.chips button[aria-pressed=true],.seg button[aria-pressed=true]{border-color:var(--acc);background:#0f3e48;color:#fff}
+.kit{font-size:13px;color:var(--mut);margin:0 0 6px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 8px;font-size:14px;margin-bottom:6px}
+.sl b{font-weight:600;color:var(--acc)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--acc);height:32px}
+.gr{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px;font-size:14px}
+.gr span{grid-column:1/-1;color:var(--mut)}
+select{min-height:44px;width:100%;background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:0 8px;font-size:16px}
+.seg{display:flex;gap:6px}.seg button{flex:1}
+.info{background:var(--bg3);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.info dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:0}.info dt{color:var(--mut)}.info dd{margin:0;text-align:end;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mut);margin:0}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}td,th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:end}td:first-child,th:first-child{text-align:start}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--acc);font-family:'Chakra Petch',sans-serif;font-size:17px}
+textarea{width:100%;height:140px;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--ink);font:13px/1.4 ui-monospace,monospace;display:none;margin-top:8px}
+</style>
+<aside id="panel"></aside>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const nf=(v,d=1)=>v.toLocaleString('de-DE',{maximumFractionDigits:d,minimumFractionDigits:d});
+
+// ---------- Bibliothek: Form (Profil) getrennt von Material ----------
+const PROF=[
+ {id:'L50x5',t:'Winkel L 50×5',A:4.80,i:0.98},{id:'L60x6',t:'Winkel L 60×6',A:6.91,i:1.17},
+ {id:'L70x7',t:'Winkel L 70×7',A:9.40,i:1.37},{id:'L80x8',t:'Winkel L 80×8',A:12.3,i:1.56},
+ {id:'L90x9',t:'Winkel L 90×9',A:15.5,i:1.76},{id:'L100x10',t:'Winkel L 100×10',A:19.2,i:1.95},
+ {id:'L120x12',t:'Winkel L 120×12',A:27.5,i:2.35},{id:'L150x15',t:'Winkel L 150×15',A:43.0,i:2.93},
+ {id:'R60',t:'Rohr 60,3×4',A:7.07,i:2.00},{id:'R88',t:'Rohr 88,9×5',A:13.2,i:2.97},
+ {id:'R114',t:'Rohr 114,3×6',A:20.4,i:3.83},{id:'Q100',t:'Vollquadrat 100×100',A:100,i:2.89},
+ {id:'Q200',t:'Vollquadrat 200×200',A:400,i:5.77}];
+const MAT=[
+ {id:'S355',t:'Stahl S355',E:210000,ft:355,fc:355,rho:7850,col:'#9fb6c6'},
+ {id:'S235',t:'Stahl S235',E:210000,ft:235,fc:235,rho:7850,col:'#7f98a8'},
+ {id:'C30',t:'Beton C30/37',E:33000,ft:2.9,fc:30,rho:2500,col:'#c9c1b2'},
+ {id:'AL',t:'Aluminium 6082',E:70000,ft:260,fc:260,rho:2700,col:'#dbe8ef'},
+ {id:'PLA',t:'Kunststoff PLA',E:3500,ft:50,fc:50,rho:1240,col:'#ff9f6e'}];
+
+// ---------- Baukästen (der Kern kennt nur Knoten und Stäbe) ----------
+const mastG=(a,b,c,d)=>({leg:{t:'Eckstiele',p:a,m:'S355'},dia:{t:'Diagonalen',p:b,m:'S235'},hor:{t:'Riegel & Querverband',p:c,m:'S235'},arm:{t:'Traversen',p:d,m:'S355'}});
+const mastPar=(h,b0,bt,la)=>[['h','Schafthöhe',15,45,1,h,'m'],['b0','Fußbreite',3,10,0.2,b0,'m'],['bt','Kopfbreite',1,3,0.1,bt,'m'],['nb','Felder im Schaft',3,14,1,10,''],['rs','Riegel im Schaft (0 aus, 1 an)',0,1,1,0,''],['la','Traversenlänge',2,9,0.5,la,'m']];
+const mastLo=Z=>[['V','Seillast vertikal je Aufhängung',0,60,1,14,'kN'],['W','Wind quer je Aufhängung',0,40,1,7,'kN'],['ws','Wind je Mastknoten',0,3,0.1,0.4,'kN'],['Z','Winkelzug je Aufhängung',0,80,1,Z,'kN']];
+const MODELS=[
+ {kit:'Gittermast',t:'Tragmast',par:mastPar(28,5.6,1.8,5.5),lo:mastLo(0),g:mastG('L100x10','L80x8','L70x7','L90x9'),build:buildMast,load:loadMast},
+ {kit:'Gittermast',t:'Winkelmast',par:mastPar(26,7.4,2.2,5),lo:mastLo(28),g:mastG('L120x12','L90x9','L90x9','L90x9'),build:buildMast,load:loadMast},
+ {kit:'Fachwerk',t:'Fachwerkbrücke',par:[['L','Spannweite',8,60,1,24,'m'],['n','Felder',4,16,1,8,''],['B','Breite',1,8,0.5,4,'m'],['H','Höhe',1,8,0.5,3,'m']],
+  lo:[['q','Verkehr je Unterknoten',0,80,1,20,'kN'],['w','Wind je Oberknoten',0,10,0.5,1.5,'kN']],
+  g:{chord:{t:'Gurte',p:'R114',m:'S355'},dia:{t:'Pfosten & Diagonalen',p:'R88',m:'S235'},brace:{t:'Querverbände',p:'R60',m:'S235'}},build:buildBridge,load:loadBridge}];
+
+function buildMast(p){
+ const N=[],M=[],lv=[],id=[],add=(i,j,g)=>M.push({i,j,g}),S=[[-1,-1],[1,-1],[1,1],[-1,1]];
+ for(let k=0;k<=p.nb;k++){const t=k/p.nb;lv.push([t*p.h,p.b0+(p.bt-p.b0)*t])}
+ for(let k=1;k<=4;k++)lv.push([p.h+k*2.5,p.bt]);
+ lv.forEach(([y,w])=>id.push(S.map(([sx,sz])=>N.push([sx*w/2,y,sz*w/2])-1)));
+ for(let l=0;l<lv.length;l++)for(let c=0;c<4;c++){const d=(c+1)%4;
+  if(l>0&&(p.rs||l>=p.nb))add(id[l][c],id[l][d],'hor');
+  if(l<lv.length-1){add(id[l][c],id[l+1][c],'leg');add(id[l][c],id[l+1][d],'dia');add(id[l][d],id[l+1][c],'dia')}}
+ for(let l=1;l<lv.length;l++)if(p.rs||l>=p.nb)add(id[l][0],id[l][2],'hor');
+ const top=lv.length-1,pk=N.push([0,lv[top][0]+4,0])-1;
+ for(let c=0;c<4;c++)add(id[top][c],pk,'leg');
+ const tips=[];
+ [p.nb,p.nb+2].forEach(l=>{const[y,w]=lv[l];[-1,1].forEach(s=>{const t=N.push([s*(w/2+p.la),y,0])-1;tips.push(t);
+  (s>0?[1,2]:[0,3]).forEach(c=>{add(id[l][c],t,'arm');add(id[l+1][c],t,'arm')})})});
+ return{N,M,sup:id[0],tips,pk};
+}
+function loadMast(p,L,m,F){
+ m.tips.forEach(t=>{F[t][1]-=L.V;F[t][0]+=L.W+L.Z});
+ F[m.pk][1]-=L.V/3;F[m.pk][0]+=L.W/3;
+ m.N.forEach((n,i)=>{if(n[1]>0.01&&!m.tips.includes(i)&&i!==m.pk)F[i][0]+=L.ws});
+}
+function buildBridge(p){
+ const N=[],M=[],add=(i,j,g)=>M.push({i,j,g}),b=[],t=[];
+ for(let k=0;k<=p.n;k++){const x=-p.L/2+k*p.L/p.n;b.push([-1,1].map(s=>N.push([x,0,s*p.B/2])-1));t.push([-1,1].map(s=>N.push([x,p.H,s*p.B/2])-1))}
+ for(let k=0;k<=p.n;k++){
+  for(let s=0;s<2;s++){add(b[k][s],t[k][s],'dia');
+   if(k<p.n){add(b[k][s],b[k+1][s],'chord');add(t[k][s],t[k+1][s],'chord');k<p.n/2?add(b[k][s],t[k+1][s],'dia'):add(t[k][s],b[k+1][s],'dia')}}
+  add(b[k][0],b[k][1],'brace');add(t[k][0],t[k][1],'brace');add(b[k][0],t[k][1],'brace');
+  if(k<p.n){add(b[k][0],b[k+1][1],'brace');add(t[k][0],t[k+1][1],'brace')}}
+ return{N,M,sup:[...b[0],...b[p.n]],bot:b.flat(),top:t.flat()};
+}
+function loadBridge(p,L,m,F){m.bot.forEach(i=>{if(!m.sup.includes(i))F[i][1]-=L.q});m.top.forEach(i=>F[i][2]+=L.w)}
+
+// ---------- FEM-Kern: räumliches Fachwerk, direkte Steifigkeitsmethode ----------
+function solve(m){
+ const n=m.N.length,sup=new Set(m.sup),map=new Int32Array(3*n).fill(-1);let nf=0;
+ for(let i=0;i<n;i++)if(!sup.has(i))for(let a=0;a<3;a++)map[3*i+a]=nf++;
+ const K=new Float64Array(nf*nf),R=new Float64Array(nf);
+ for(let i=0;i<n;i++)for(let a=0;a<3;a++){const d=map[3*i+a];if(d>=0)R[d]=m.F[i][a]}
+ const put=(r,s,v)=>{if(r>=0&&s>=0)K[r*nf+s]+=v};
+ m.M.forEach(e=>{const a=m.N[e.i],b=m.N[e.j];e.c=[0,1,2].map(k=>(b[k]-a[k])/e.L);e.k=e.mt.E*1000*e.pr.A*1e-4/e.L;
+  const di=[0,1,2].map(k=>map[3*e.i+k]),dj=[0,1,2].map(k=>map[3*e.j+k]);
+  for(let p=0;p<3;p++)for(let q=0;q<3;q++){const v=e.k*e.c[p]*e.c[q];put(di[p],di[q],v);put(dj[p],dj[q],v);put(di[p],dj[q],-v);put(dj[p],di[q],-v)}});
+ let mx=0,ok=true;for(let i=0;i<nf;i++)mx=Math.max(mx,K[i*nf+i]);
+ for(let c=0;c<nf;c++){
+  let p=c,best=Math.abs(K[c*nf+c]);
+  for(let r=c+1;r<nf;r++){const v=Math.abs(K[r*nf+c]);if(v>best){best=v;p=r}}
+  if(best<mx*1e-10){ok=false;K[c*nf+c]+=mx*1e-6;p=c}
+  if(p!==c){for(let k=0;k<nf;k++){const t=K[c*nf+k];K[c*nf+k]=K[p*nf+k];K[p*nf+k]=t}const t=R[c];R[c]=R[p];R[p]=t}
+  const piv=K[c*nf+c];
+  for(let r=c+1;r<nf;r++){const f=K[r*nf+c]/piv;if(!f)continue;for(let k=c;k<nf;k++)K[r*nf+k]-=f*K[c*nf+k];R[r]-=f*R[c]}}
+ const x=new Float64Array(nf);
+ for(let r=nf-1;r>=0;r--){let s=R[r];for(let k=r+1;k<nf;k++)s-=K[r*nf+k]*x[k];x[r]=s/K[r*nf+r]}
+ m.u=m.N.map((_,i)=>[0,1,2].map(a=>{const d=map[3*i+a];return d>=0?x[d]:0}));
+ m.M.forEach(e=>{const ui=m.u[e.i],uj=m.u[e.j];
+  e.N=e.k*e.c.reduce((s,c,k)=>s+c*(uj[k]-ui[k]),0);
+  e.s=e.N/(e.pr.A*1e-4)/1000;
+  const lam=e.L/(e.pr.i*0.01);e.scr=Math.PI**2*e.mt.E/lam**2;
+  e.knick=e.N<0&&e.scr<e.mt.fc;
+  e.lim=e.N>=0?e.mt.ft:Math.min(e.mt.fc,e.scr);e.eta=Math.abs(e.s)/e.lim});
+ m.ok=ok&&m.u.every(v=>v.every(Number.isFinite));
+}
+
+// ---------- Zustand ----------
+const KEY='trassenwerk3d-v2';
+const st={m:0,p:{},l:{},g:{},view:'eta',def:0,sel:null};
+function setModel(i){const md=MODELS[i];st.m=i;st.p=Object.fromEntries(md.par.map(a=>[a[0],a[5]]));st.l=Object.fromEntries(md.lo.map(a=>[a[0],a[5]]));st.g=JSON.parse(JSON.stringify(md.g));st.sel=null}
+setModel(0);
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&MODELS[s.m]){setModel(s.m);Object.assign(st.p,s.p);Object.assign(st.l,s.l);for(const k in st.g)if(s.g&&s.g[k])Object.assign(st.g[k],s.g[k]);st.view=s.view||'eta';st.def=s.def??0}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({m:st.m,p:st.p,l:st.l,g:st.g,view:st.view,def:st.def}))}catch(e){}};
+
+// ---------- Verlauf: jeder Schritt umkehrbar ----------
+const hist=[];let hi=-1;
+const snap=()=>JSON.stringify({m:st.m,p:st.p,l:st.l,g:st.g});
+function record(label){const s=snap();if(hi>=0&&hist[hi].s===s)return;hist.splice(hi+1);hist.push({label,s,t:new Date()});if(hist.length>300){hist.shift()}hi=hist.length-1;renderHist()}
+function goto(k){k=Math.max(0,Math.min(hist.length-1,k));if(k===hi)return;hi=k;const d=JSON.parse(hist[k].s),fit=d.m!==st.m;st.m=d.m;st.p=d.p;st.l=d.l;st.g=d.g;st.sel=null;panel();rebuild(fit)}
+function renderHist(){
+ const un=document.getElementById('un'),re=document.getElementById('re');if(un){un.disabled=hi<=0;re.disabled=hi>=hist.length-1}
+ const el=document.getElementById('hist');if(!el)return;
+ el.innerHTML=hist.map((h,k)=>`<button data-h="${k}" aria-current="${k===hi}" class="${k>hi?'fut':''}"><span></span><small>${h.t.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</small></button>`).reverse().join('');
+ el.querySelectorAll('button').forEach(b=>b.querySelector('span').textContent=(+b.dataset.h+1)+'. '+hist[b.dataset.h].label);
+}
+let model=null;
+function build(){
+ const md=MODELS[st.m],m=md.build(st.p);
+ m.M.forEach(e=>{const g=st.g[e.g];e.pr=PROF.find(x=>x.id===g.p);e.mt=MAT.find(x=>x.id===g.m);
+  const a=m.N[e.i],b=m.N[e.j];e.L=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2]);e.kg=e.mt.rho*e.pr.A*1e-4*e.L});
+ m.Fx=m.N.map(()=>[0,0,0]);md.load(st.p,st.l,m,m.Fx);
+ m.F=m.Fx.map(v=>v.slice());
+ m.M.forEach(e=>{const w=e.kg*9.81/1000/2;m.F[e.i][1]-=w;m.F[e.j][1]-=w});
+ solve(m);return m;
+}
+
+// ---------- 3D ----------
+const view=$('#view'),R3=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R3.setPixelRatio(Math.min(devicePixelRatio,2));view.appendChild(R3.domElement);
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,0.1,3000),ctl=new THREE.OrbitControls(cam,R3.domElement);
+ctl.enableDamping=true;
+scene.add(new THREE.HemisphereLight(0xd8f8ff,0x08202a,0.95));
+const sun=new THREE.DirectionalLight(0xffffff,0.7);sun.position.set(40,80,50);scene.add(sun);
+scene.add(new THREE.GridHelper(120,60,0x2a8494,0x10343e));
+const cyl=new THREE.CylinderGeometry(1,1,1,8),box=new THREE.BoxGeometry(1,1,1);
+let grp=new THREE.Group();scene.add(grp);
+const up=new THREE.Vector3(0,1,0),va=new THREE.Vector3(),vb=new THREE.Vector3(),dv=new THREE.Vector3();
+function place(o,a,b,r){va.set(a[0],a[1],a[2]);vb.set(b[0],b[1],b[2]);dv.subVectors(vb,va);const L=dv.length();
+ o.position.addVectors(va,vb).multiplyScalar(0.5);o.quaternion.setFromUnitVectors(up,dv.normalize());o.scale.set(r,L,r)}
+const etaCol=h=>new THREE.Color().setHSL((h>1?0:170*(1-h))/360,0.85,h>1?0.58:0.52);
+
+function rebuild(fit){
+ model=build();
+ grp.traverse(o=>{if(o.material)o.material.dispose()});scene.remove(grp);grp=new THREE.Group();scene.add(grp);
+ model.M.forEach((e,k)=>{const o=new THREE.Mesh(cyl,new THREE.MeshStandardMaterial({roughness:0.45,metalness:0.3}));o.userData.e=k;e.r=0.02+Math.sqrt(e.pr.A)*0.011;e.o=o;grp.add(o)});
+ const fm=new THREE.MeshStandardMaterial({color:0x8d8a80,roughness:0.9});
+ model.sup.forEach(i=>{const f=new THREE.Mesh(box,fm);const n=model.N[i];f.position.set(n[0],-0.4,n[2]);f.scale.set(1.4,0.8,1.4);grp.add(f)});
+ model.arrows=[];
+ model.Fx.forEach((f,i)=>{const mag=Math.hypot(...f);if(mag<1)return;const d=new THREE.Vector3(...f).normalize(),len=1+Math.min(6,mag*0.12);
+  const a=new THREE.ArrowHelper(d,new THREE.Vector3(),len,0xff7a59,0.6,0.35);a.userData.n=i;a.userData.len=len;a.userData.d=d;grp.add(a);model.arrows.push(a)});
+ if(fit)fitCam();
+ draw();summary();info();save();
+}
+function fitCam(){
+ const bb=new THREE.Box3();model.N.forEach(n=>bb.expandByPoint(new THREE.Vector3(...n)));
+ const c=bb.getCenter(new THREE.Vector3()),s=bb.getSize(new THREE.Vector3()).length();
+ ctl.target.copy(c);cam.position.set(c.x+s*0.85,c.y+s*0.35,c.z+s*1.05);cam.far=s*20;cam.updateProjectionMatrix();
+}
+function draw(){
+ const s=st.def,P=model.N.map((n,i)=>n.map((v,a)=>v+model.u[i][a]*s));
+ model.M.forEach((e,k)=>{place(e.o,P[e.i],P[e.j],e.r);const m=e.o.material;
+  m.color.copy(st.view==='eta'?etaCol(e.eta):new THREE.Color(e.mt.col));
+  m.emissive.set(k===st.sel?0x66f2ff:0x000000);m.emissiveIntensity=k===st.sel?0.9:0});
+ model.arrows.forEach(a=>{const p=P[a.userData.n];a.position.set(p[0],p[1],p[2]).addScaledVector(a.userData.d,-a.userData.len)});
+ $('#scale').style.visibility=st.view==='eta'?'visible':'hidden';
+}
+new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;R3.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix()}).observe(view);
+(function loop(){ctl.update();R3.render(scene,cam);requestAnimationFrame(loop)})();
+
+// Antippen eines Stabs
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();let down=null;
+R3.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+R3.domElement.addEventListener('pointerup',e=>{
+ if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>6)return;
+ const r=R3.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+ ray.setFromCamera(ptr,cam);const h=ray.intersectObjects(model.M.map(x=>x.o));
+ st.sel=h.length?h[0].object.userData.e:null;draw();info()});
+
+// ---------- Panel ----------
+const fv=(v,a)=>v.toLocaleString('de-DE')+(a[6]?' '+a[6]:'');
+const sl=(t,a,v)=>`<label class="sl"><span>${a[1]}</span><b id="v-${t}-${a[0]}">${fv(v,a)}</b><input type="range" data-t="${t}" data-k="${a[0]}" min="${a[2]}" max="${a[3]}" step="${a[4]}" value="${v}"></label>`;
+const opt=(arr,sel)=>arr.map(x=>`<option value="${x.id}"${x.id===sel?' selected':''}>${x.t}</option>`).join('');
+function panel(){
+ const md=MODELS[st.m],kits=[...new Set(MODELS.map(x=>x.kit))];
+ $('#panel').innerHTML=`
+ <div><h2>Baukasten</h2>${kits.map(k=>`<p class="kit">${k}</p><div class="chips" style="margin-bottom:10px">${MODELS.map((x,i)=>x.kit===k?`<button data-m="${i}" aria-pressed="${i===st.m}">${x.t}</button>`:'').join('')}</div>`).join('')}
+ <p class="note">Autos, Roboter, Drohnen folgen als weitere Baukästen auf demselben Kern.</p></div>
+ <div><h2>Geometrie</h2>${md.par.map(a=>sl('p',a,st.p[a[0]])).join('')}</div>
+ <div><h2>Bauteile: Profil + Material</h2>${Object.entries(st.g).map(([k,g])=>`<div class="gr"><span>${g.t}</span><select data-t="gp" data-k="${k}" aria-label="Profil ${g.t}">${opt(PROF,g.p)}</select><select data-t="gm" data-k="${k}" aria-label="Material ${g.t}">${opt(MAT,g.m)}</select></div>`).join('')}</div>
+ <div><h2>Lasten</h2>${md.lo.map(a=>sl('l',a,st.l[a[0]])).join('')}<p class="note">Eigengewicht wird automatisch aus Profil und Material angesetzt.</p></div>
+ <div><h2>Ansicht</h2><div class="seg" style="margin-bottom:10px"><button data-v="eta" aria-pressed="${st.view==='eta'}">Auslastung</button><button data-v="mat" aria-pressed="${st.view==='mat'}">Material</button></div>
+ ${sl('def',['def','Verformung überhöht ×',0,300,5,0,''],st.def)}</div>
+ <div><h2>Verlauf</h2><div class="chips" style="margin-bottom:8px"><button class="btn" data-back="1">1 zurück</button><button class="btn" data-back="3">3 zurück</button><button class="btn" data-back="5">5 zurück</button></div><div class="hl" id="hist"></div><p class="note" style="margin-top:6px">Tippe einen Eintrag an, um genau zu diesem Stand zu springen. Strg+Z / Strg+Y am Rechner.</p></div>
+ <div><h2>Ausgewählter Stab</h2><div class="info" id="info"></div></div>
+ <details><summary>Profiltabelle</summary><table><thead><tr><th>Profil</th><th>A cm²</th><th>i<sub>min</sub> cm</th><th>kg/m Stahl</th></tr></thead><tbody>${PROF.map(p=>`<tr><td>${p.t}</td><td>${nf(p.A,1)}</td><td>${nf(p.i,2)}</td><td>${nf(p.A*0.785,1)}</td></tr>`).join('')}</tbody></table></details>
+ <div><h2>Jarvis-KI</h2><p class="note" style="margin-bottom:8px">Ohne Schlüssel versteht Jarvis die wichtigsten Befehle direkt auf dem Gerät. Mit eigenem Claude-API-Schlüssel versteht er alles. Der Schlüssel bleibt nur auf diesem Gerät gespeichert und wird nie hochgeladen.</p>
+ <div class="chips"><input id="key" type="password" autocomplete="off" placeholder="sk-ant-…" aria-label="Claude-API-Schlüssel" style="flex:1;min-height:44px;background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px"><button class="btn" id="keysave">Speichern</button></div>
+ <p class="note" id="keymsg" style="margin-top:6px"></p>
+ <div class="seg" style="margin-top:8px"><button data-voice="1" aria-pressed="${voiceOn}">Jarvis spricht</button><button data-voice="0" aria-pressed="${!voiceOn}">Stumm</button></div></div>
+ <div><h2>Bild-Ebenen</h2>
+ <p class="note" style="margin-bottom:8px">Fotos, Pläne oder Skizzen hinter das 3D-Modell legen – mehrere übereinander, jede mit eigener Deckkraft.</p>
+ <label class="btn" style="display:inline-flex;align-items:center">Bild hinzufügen…<input type="file" id="img" accept="image/*" multiple hidden></label>
+ <div id="laylist" style="margin-top:10px"></div></div>
+ <div><h2>Schnittstellen</h2>
+ <p class="note" style="margin-bottom:8px">Alles geht über ein offenes Austauschformat (JSON): Knoten, Stäbe, Lager, Lasten, Bauteile. Was rausgeht, kann wieder rein – von dir, von mir oder aus anderen Programmen.</p>
+ <button class="btn" id="copy">Modell als JSON kopieren</button><textarea id="json" readonly aria-label="Modell als JSON"></textarea>
+ <p class="note" style="margin:10px 0 6px">Modell einspielen: JSON einfügen oder Datei wählen.</p>
+ <textarea id="imp" aria-label="JSON zum Einspielen" style="display:block;height:90px" placeholder='{"knoten":[[0,0,0],[0,5,0]],"staebe":[{"von":0,"bis":1,"gruppe":"a"}],"lager":[0],"lasten":[{"knoten":1,"F":[2,0,0]}]}'></textarea>
+ <div class="chips" style="margin-top:8px"><button class="btn" id="load">Einspielen</button><label class="btn" style="display:flex;align-items:center">Datei…<input type="file" id="file" accept=".json,application/json" hidden></label></div>
+ <p class="note" id="impmsg" style="margin-top:6px"></p>
+ <p class="note" style="margin-top:8px">Geplante Andockstellen: Druckerprofile (Bambu, Klipper, OctoPrint), STL/STEP, IFC, Profil- und Materialkataloge.</p></div>
+ <p class="note">Beispielwerte, gerundete Profildaten, gelenkiges Fachwerkmodell mit einfachem Euler-Knicken – zum Ausprobieren, kein Standsicherheitsnachweis. Handsteuerung: Knopf „✋ Hand“ im 3D-Fenster. In der Claude-Vorschau ist die Kamera gesperrt – auf der eigenen Webseite funktioniert sie mit der Handykamera.</p>`;
+ drawLayers();renderHist();
+}
+function summary(){
+ const M=model.M,mass=M.reduce((s,e)=>s+e.kg,0),w=M.reduce((a,e)=>e.eta>a.eta?e:a,M[0]);
+ const um=Math.max(...model.u.map(v=>Math.hypot(...v)))*1000;
+ $('#hud').innerHTML=`<div><small>Max. Auslastung</small><b style="color:${w.eta>1?'#ff5a66':'inherit'}">${nf(w.eta*100,0)} %</b></div><div><small>Masse</small><b>${nf(mass/1000,2)} t</b></div><div><small>Max. Verschiebung</small><b>${nf(um,0)} mm</b></div><div><small>Stäbe / Knoten</small><b>${M.length} / ${model.N.length}</b></div>`;
+ $('#warn').style.display=model.ok?'none':'block';
+}
+function info(){
+ const el=$('#info');if(!el)return;
+ if(st.sel==null||!model.M[st.sel]){el.innerHTML='<p class="note">Tippe einen Stab im 3D-Fenster an.</p>';return}
+ const e=model.M[st.sel],g=st.g[e.g];
+ const rows=[['Gruppe',g.t],['Profil',e.pr.t],['Material',e.mt.t],['Länge',nf(e.L,2)+' m'],['Normalkraft',`${nf(Math.abs(e.N),1)} kN ${e.N>=0?'Zug':'Druck'}`],['Spannung',nf(Math.abs(e.s),1)+' MPa'],
+  ['Grenze',`${nf(e.lim,1)} MPa (${e.N>=0?'Zugfestigkeit':e.knick?'Knicken':'Druckfestigkeit'})`],['Auslastung',nf(e.eta*100,0)+' %'],['Masse',nf(e.kg,1)+' kg']];
+ el.innerHTML=`<dl>${rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+}
+let pend=false;const req=()=>{if(!pend){pend=true;requestAnimationFrame(()=>{pend=false;rebuild(false)})}};
+const P=$('#panel');
+P.addEventListener('input',e=>{const t=e.target.dataset.t,k=e.target.dataset.k;if(!t||e.target.tagName!=='INPUT')return;const v=+e.target.value;
+ if(t==='def'){st.def=v;$('#v-def-def').textContent=fv(v,[0,0,0,0,0,0,'']);draw();save();return}
+ const md=MODELS[st.m],a=(t==='p'?md.par:md.lo).find(x=>x[0]===k);st[t][k]=v;$(`#v-${t}-${k}`).textContent=fv(v,a);if(t==='p')st.sel=null;req()});
+P.addEventListener('change',e=>{const t=e.target.dataset.t,k=e.target.dataset.k;
+ if(t==='p'||t==='l'){const md=MODELS[st.m],a=(t==='p'?md.par:md.lo).find(x=>x[0]===k);record(`${a[1]}: ${fv(st[t][k],a)}`);return}
+ if(t==='gp'){st.g[k].p=e.target.value;record(`${st.g[k].t}: ${PROF.find(x=>x.id===e.target.value).t}`)}
+ else if(t==='gm'){st.g[k].m=e.target.value;record(`${st.g[k].t}: ${MAT.find(x=>x.id===e.target.value).t}`)}
+ else return;rebuild(false)});
+P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.m!=null){setModel(+b.dataset.m);panel();rebuild(true);record('Modell: '+MODELS[st.m].t)}
+ else if(b.dataset.back){goto(hi-+b.dataset.back)}
+ else if(b.dataset.h!=null){goto(+b.dataset.h)}
+ else if(b.dataset.v){st.view=b.dataset.v;P.querySelectorAll('[data-v]').forEach(x=>x.setAttribute('aria-pressed',x===b));draw();save()}
+ else if(b.id==='copy'){const md=MODELS[st.m],out={programm:'Trassenwerk 3D Jarvis',baukasten:md.kit,modell:md.t,geometrie:st.p,lasten:st.l,bauteile:st.g,
+   knoten:model.N.map(n=>n.map(v=>+v.toFixed(3))),staebe:model.M.map(e=>({von:e.i,bis:e.j,gruppe:e.g,N_kN:+e.N.toFixed(2),auslastung:+e.eta.toFixed(3)}))};
+  out.lager=model.sup;out.lasten=model.Fx.map((F,k)=>({knoten:k,F:F.map(v=>+v.toFixed(2))})).filter(x=>x.F.some(v=>v));
+  const txt=JSON.stringify(out),ta=$('#json');
+  navigator.clipboard.writeText(txt).then(()=>{b.textContent='Kopiert ✓';setTimeout(()=>b.textContent='Modell als JSON kopieren',1800)}).catch(()=>{ta.value=txt;ta.style.display='block';ta.select()})}});
+// ---------- Schnittstelle: Modell einspielen ----------
+function importJSON(txt){
+ const msg=$('#impmsg');
+ try{
+  const d=JSON.parse(txt),N=d.knoten,S=d.staebe;
+  if(!Array.isArray(N)||!Array.isArray(S)||!N.length||!S.length)throw new Error('„knoten“ und „staebe“ fehlen');
+  if(!N.every(n=>Array.isArray(n)&&n.length===3&&n.every(Number.isFinite)))throw new Error('Knoten müssen [x,y,z] sein');
+  const M=S.map(s=>({i:+s.von,j:+s.bis,g:String(s.gruppe||'stab')}));
+  if(!M.every(e=>N[e.i]&&N[e.j]&&e.i!==e.j))throw new Error('Stab verweist auf unbekannten Knoten');
+  const g={};M.forEach(e=>{if(!g[e.g])g[e.g]={t:e.g,p:'L80x8',m:'S235'}});
+  if(d.bauteile)for(const k in g){const b=d.bauteile[k];if(b){if(PROF.some(p=>p.id===b.p))g[k].p=b.p;if(MAT.some(m=>m.id===b.m))g[k].m=b.m;if(b.t)g[k].t=String(b.t)}}
+  let sup=Array.isArray(d.lager)&&d.lager.length?d.lager.map(Number):N.map((n,i)=>i).filter(i=>N[i][1]<=Math.min(...N.map(n=>n[1]))+1e-6);
+  const lasten=Array.isArray(d.lasten)?d.lasten:[];
+  MODELS.push({kit:'Eingespielt',t:String(d.modell||'Import '+(MODELS.length-2)),par:[],lo:[],g,
+   build:()=>({N:N.map(n=>n.slice()),M:M.map(e=>({...e})),sup}),
+   load:(p,L,m,F)=>lasten.forEach(l=>{const k=+l.knoten;if(F[k]&&Array.isArray(l.F))l.F.forEach((v,a)=>{if(a<3)F[k][a]+=+v||0})})});
+  setModel(MODELS.length-1);panel();rebuild(true);record('Eingespielt: '+MODELS[st.m].t);
+  $('#impmsg').textContent=`Eingespielt: ${N.length} Knoten, ${M.length} Stäbe.`;
+ }catch(err){msg.textContent='Konnte nicht einspielen: '+err.message}
+}
+P.addEventListener('click',e=>{if(e.target.id==='load')importJSON($('#imp').value)});
+P.addEventListener('change',e=>{
+ if(e.target.id==='file'&&e.target.files[0])e.target.files[0].text().then(importJSON);
+ if(e.target.id==='img'){[...e.target.files].forEach(f=>{const url=URL.createObjectURL(f);layers.push({name:f.name,url,op:0.5,on:true})});e.target.value='';drawLayers()}});
+
+// ---------- Bild-Ebenen ----------
+const layers=[];
+function drawLayers(){
+ $('#layers').innerHTML=layers.map(l=>l.on?`<img src="${l.url}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:${l.op}">`:'').join('');
+ const el=$('#laylist');if(!el)return;
+ el.innerHTML=layers.map((l,k)=>`<div class="gr" style="grid-template-columns:auto 1fr auto"><span></span><button class="btn" data-lt="${k}" aria-pressed="${l.on}" style="padding:0 10px">${l.on?'An':'Aus'}</button><input type="range" min="0" max="1" step="0.05" value="${l.op}" data-lo="${k}" aria-label="Deckkraft" style="accent-color:var(--acc)"><button class="btn" data-ld="${k}" style="padding:0 12px" aria-label="Ebene entfernen">✕</button></div>`).join('');
+ el.querySelectorAll('.gr span').forEach((s,k)=>s.textContent=layers[k].name);
+}
+P.addEventListener('input',e=>{const k=e.target.dataset.lo;if(k!=null){layers[k].op=+e.target.value;drawLayersFast()}});
+function drawLayersFast(){$('#layers').innerHTML=layers.map(l=>l.on?`<img src="${l.url}" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:${l.op}">`:'').join('')}
+P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.lt!=null){const l=layers[b.dataset.lt];l.on=!l.on;drawLayers()}
+ if(b.dataset.ld!=null){const[l]=layers.splice(b.dataset.ld,1);URL.revokeObjectURL(l.url);drawLayers()}});
+
+// ---------- Beamer-Modus ----------
+const meet=$('#meet');
+meet.addEventListener('click',()=>{
+ const on=document.body.classList.toggle('meet');
+ meet.textContent=on?'Beamer-Modus beenden':'Beamer-Modus';
+ ctl.autoRotate=on;ctl.autoRotateSpeed=0.8;
+ $('#cap').textContent=`${MODELS[st.m].kit} · ${MODELS[st.m].t}`;
+ try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(err){}
+});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('meet'))meet.click()});
+
+// ---------- Jarvis: Sprache/Text → Claude → Werkzeuge → Modell ----------
+const hasC=()=>{try{return !!(window.claude&&typeof window.claude.use==='function')}catch(e){return false}};
+const use=n=>{try{return hasC()?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null)}catch(e){return Promise.resolve(null)}};
+const jlog=$('#jlog'),jq=$('#jq'),mic=$('#mic'),js=$('#js'),chat=[];let busy=false,dict=null;
+const say=(who,txt)=>{jlog.textContent='';const b=document.createElement('b');b.textContent=who+': ';jlog.append(b,document.createTextNode(txt))};
+function zustand(){
+ const md=MODELS[st.m],M=model.M,by={};M.forEach(e=>by[e.g]=Math.max(by[e.g]||0,e.eta));
+ const sel=st.sel!=null&&M[st.sel]?M[st.sel]:null;
+ return JSON.stringify({modell:md.t,baukasten:md.kit,verfuegbareModelle:MODELS.map(x=>x.t),
+  parameter:md.par.map(a=>({name:a[0],bezeichnung:a[1],min:a[2],max:a[3],schritt:a[4],wert:st.p[a[0]],einheit:a[6]})),
+  lasten:md.lo.map(a=>({name:a[0],bezeichnung:a[1],min:a[2],max:a[3],wert:st.l[a[0]],einheit:a[6]})),
+  gruppen:Object.entries(st.g).map(([k,g])=>({gruppe:k,bezeichnung:g.t,profil:g.p,material:g.m,maxAuslastungProzent:Math.round((by[k]||0)*100)})),
+  profile:PROF.map(p=>({id:p.id,name:p.t,A_cm2:p.A})),materialien:MAT.map(m=>({id:m.id,name:m.t})),
+  ergebnis:{masse_t:+(M.reduce((s,e)=>s+e.kg,0)/1000).toFixed(2),maxAuslastungProzent:Math.round(Math.max(...M.map(e=>e.eta))*100),maxVerschiebung_mm:Math.round(Math.max(...model.u.map(v=>Math.hypot(...v)))*1000),stabil:model.ok},
+  ausgewaehlterStab:sel&&{gruppe:sel.g,profil:sel.pr.id,material:sel.mt.id,laenge_m:+sel.L.toFixed(2),N_kN:+sel.N.toFixed(1),auslastungProzent:Math.round(sel.eta*100)},
+  verlauf:{schritt:hi+1,von:hist.length},ansicht:{modus:st.view,verformungUeberhoehung:st.def}});
+}
+const clamp=(a,v)=>Math.min(a[3],Math.max(a[2],Math.round(v/a[4])*a[4]));
+const TOOLS=[
+ {name:'parameter_setzen',description:'Setzt einen Geometrie-Parameter des aktuellen Modells auf einen absoluten Wert (nutze "name" aus parameter). Für Riegel im Schaft: name rs, 0 aus, 1 an.',
+  inputSchema:{type:'object',properties:{name:{type:'string'},wert:{type:'number'}},required:['name','wert']},
+  execute:({name,wert})=>{const a=MODELS[st.m].par.find(x=>x[0]===name);if(!a)throw new Error('Unbekannter Parameter');st.p[name]=clamp(a,+wert);return a[1]+' = '+st.p[name]}},
+ {name:'last_setzen',description:'Setzt eine Last des aktuellen Modells auf einen absoluten Wert (nutze "name" aus lasten).',
+  inputSchema:{type:'object',properties:{name:{type:'string'},wert:{type:'number'}},required:['name','wert']},
+  execute:({name,wert})=>{const a=MODELS[st.m].lo.find(x=>x[0]===name);if(!a)throw new Error('Unbekannte Last');st.l[name]=clamp(a,+wert);return a[1]+' = '+st.l[name]}},
+ {name:'profil_setzen',description:'Weist einer Bauteilgruppe ein Profil aus der Profiltabelle zu (ids aus profile).',
+  inputSchema:{type:'object',properties:{gruppe:{type:'string'},profil:{type:'string'}},required:['gruppe','profil']},
+  execute:({gruppe,profil})=>{if(!st.g[gruppe])throw new Error('Unbekannte Gruppe');if(!PROF.some(p=>p.id===profil))throw new Error('Unbekanntes Profil');st.g[gruppe].p=profil;return 'ok'}},
+ {name:'material_setzen',description:'Weist einer Bauteilgruppe ein Material zu (ids aus materialien). Für alle Gruppen mehrfach aufrufen.',
+  inputSchema:{type:'object',properties:{gruppe:{type:'string'},material:{type:'string'}},required:['gruppe','material']},
+  execute:({gruppe,material})=>{if(!st.g[gruppe])throw new Error('Unbekannte Gruppe');if(!MAT.some(m=>m.id===material))throw new Error('Unbekanntes Material');st.g[gruppe].m=material;return 'ok'}},
+ {name:'modell_waehlen',description:'Wechselt zu einem anderen Modell (Name aus verfuegbareModelle). Setzt dessen Startwerte.',
+  inputSchema:{type:'object',properties:{modell:{type:'string'}},required:['modell']},
+  execute:({modell})=>{const i=MODELS.findIndex(x=>x.t.toLowerCase()===String(modell).toLowerCase());if(i<0)throw new Error('Unbekanntes Modell');setModel(i);return 'Modell '+MODELS[i].t}},
+ {name:'schritte_zurueck',description:'Macht die letzten n Schritte im Verlauf rückgängig.',inputSchema:{type:'object',properties:{n:{type:'integer'}},required:['n']},
+  execute:({n})=>{goto(hi-Math.max(1,n|0));return 'jetzt Schritt '+(hi+1)}},
+ {name:'schritte_vor',description:'Stellt n rückgängig gemachte Schritte wieder her.',inputSchema:{type:'object',properties:{n:{type:'integer'}},required:['n']},
+  execute:({n})=>{goto(hi+Math.max(1,n|0));return 'jetzt Schritt '+(hi+1)}},
+ {name:'ansicht_setzen',description:'Ansicht: modus "eta" (Auslastung) oder "mat" (Material); verformung = Überhöhungsfaktor 0–300 (0 = gerade, unverformt).',
+  inputSchema:{type:'object',properties:{modus:{type:'string',enum:['eta','mat']},verformung:{type:'number'}}},
+  execute:({modus,verformung})=>{if(modus)st.view=modus;if(verformung!=null)st.def=Math.min(300,Math.max(0,+verformung));return 'ok'}}];
+// --- Jarvis versteht auch ohne KI die wichtigsten Befehle (kostenlos, läuft auf dem Gerät) ---
+const ZW={ein:1,eins:1,einen:1,eine:1,zwei:2,drei:3,vier:4,fünf:5,sechs:6,sieben:7,acht:8,neun:9,zehn:10,elf:11,zwölf:12,zwanzig:20,dreißig:30,vierzig:40,fünfzig:50,halben:0.5};
+function zahl(c){const m=c.match(/-?\d+(?:[.,]\d+)?/);if(m)return parseFloat(m[0].replace(',','.'));for(const w of c.split(/\s+/))if(ZW[w]!=null)return ZW[w];return null}
+function localCmd(cmd){
+ const c=' '+cmd.toLowerCase().replace(/[.!?]/g,' ')+' ',n=zahl(c),md=MODELS[st.m],out=[];
+ const has=(...w)=>w.some(x=>c.includes(x));
+ if(has('rückgängig','zurück')){goto(hi-(n||1));return `${n||1} Schritt${(n||1)>1?'e':''} zurück.`}
+ if(has(' vor ','wiederhol','vorwärts')){goto(hi+(n||1));return `${n||1} Schritt${(n||1)>1?'e':''} vor.`}
+ if(has('beamer','präsentation','besprechung')){$('#meet').click();return 'Beamer-Modus umgeschaltet.'}
+ const mi=has('winkelmast')?1:has('tragmast')?0:has('brücke')?2:-1;
+ if(mi>=0&&mi!==st.m&&has('zeig','wechsel','nimm','lade','öffne','modell','wähl')){setModel(mi);out.push('Modell '+MODELS[mi].t)}
+ if(has('auslastung'))st.view='eta',out.push('Ansicht Auslastung');
+ if(has('material zeig','materialansicht','zeig material','zeige material','zeig das material'))st.view='mat',out.push('Ansicht Material');
+ if(has('gerade','unverformt'))st.def=0,out.push('Mast gerade');
+ else if(has('verformung')&&n!=null)st.def=Math.min(300,Math.max(0,n)),out.push('Verformung ×'+st.def);
+ // Riegel im Schaft
+ if(st.p.rs!=null&&has('riegel')&&has('schaft')){st.p.rs=has(' an ','rein','einbau','dazu','hinzu')?1:0;out.push('Riegel im Schaft '+(st.p.rs?'an':'aus'))}
+ // Material
+ const mat=has('beton')?'C30':has('alu')?'AL':has('kunststoff','plastik','pla ')?'PLA':has('235')?'S235':has('stahl','355')?'S355':null;
+ const G={leg:['eckstiel','stiel'],dia:['diagonal','pfosten'],hor:['riegel','querverband'],arm:['traverse'],chord:['gurt'],brace:['querverb']};
+ let gs=Object.keys(st.g).filter(k=>(G[k]||[]).some(w=>c.includes(w)));
+ if(st.p.rs!=null&&has('schaft'))gs=gs.filter(k=>k!=='hor');
+ if(!gs.length&&has('alles','alle ','ganze','komplett','gesamt',' mast '))gs=Object.keys(st.g);
+ if(mat&&gs.length){gs.forEach(k=>st.g[k].m=mat);out.push(gs.map(k=>st.g[k].t).join(', ')+' in '+MAT.find(x=>x.id===mat).t)}
+ // Profil
+ const pm=c.match(/(?:l|winkel|rohr|quadrat)\s*(\d{2,3})/);
+ if(pm&&gs.length){const typ=c.includes('rohr')?'R':c.includes('quadrat')?'Q':'L';const p=PROF.find(x=>x.id[0]===typ&&x.id.slice(1).startsWith(pm[1]));if(p){gs.forEach(k=>st.g[k].p=p.id);out.push(gs.map(k=>st.g[k].t).join(', ')+': '+p.t)}}
+ // Geometrie und Lasten
+ const P=[[['spannweite','länger','kürzer'],'L'],[['traverse'],'la'],[['fuß','unten'],'b0'],[['kopf','oben breit'],'bt'],[['felder'],md.par.some(a=>a[0]==='nb')?'nb':'n'],[['breit','schmal'],'B'],[['hoch','höher','höhe','niedriger','tiefer'],md.par.some(a=>a[0]==='h')?'h':'H'],
+  [['seillast','seil','gewicht'],'V'],[['winkelzug','zug'],'Z'],[['wind'],md.lo.some(a=>a[0]==='W')?'W':'w'],[['verkehr','auflast'],'q']];
+ if(n!=null&&!(mat&&gs.length)&&!pm)for(const[w,k]of P){if(!w.some(x=>c.includes(x)))continue;const t=md.par.find(a=>a[0]===k)?'p':md.lo.find(a=>a[0]===k)?'l':null;if(!t)continue;
+  const a=(t==='p'?md.par:md.lo).find(x=>x[0]===k),cur=st[t][k];
+  const v=has('höher','länger','breiter','mehr','plus','erhöh','größer')?cur+n:has('niedriger','kürzer','schmaler','weniger','minus','verringer','kleiner','tiefer')?cur-n:n;
+  st[t][k]=clamp(a,v);out.push(a[1]+' '+fv(st[t][k],a));break}
+ return out.length?out.join('. ')+'.':'Das habe ich nicht verstanden. Versuch z. B. „Mast 4 Meter höher“, „Diagonalen in Aluminium“, „Riegel im Schaft an“ oder „3 Schritte zurück“.';
+}
+// --- Volle KI über eigenen Claude-Schlüssel (nur auf diesem Gerät gespeichert) ---
+const KK='tw3d-key';const apiKey=()=>{try{return localStorage.getItem(KK)||''}catch(e){return''}};
+async function viaAPI(prompt){
+ const tools=TOOLS.map(t=>({name:t.name,description:t.description,input_schema:t.inputSchema}));
+ const msgs=[...chat.slice(-6),{role:'user',content:prompt}];
+ for(let i=0;i<6;i++){
+  const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':apiKey(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:800,tools,messages:msgs})});
+  if(!r.ok)throw new Error(r.status===401?'Schlüssel ungültig':'Fehler '+r.status);
+  const d=await r.json();msgs.push({role:'assistant',content:d.content});
+  const uses=d.content.filter(x=>x.type==='tool_use');
+  if(!uses.length)return d.content.filter(x=>x.type==='text').map(x=>x.text).join(' ');
+  msgs.push({role:'user',content:uses.map(u=>{const t=TOOLS.find(x=>x.name===u.name);let res,err=false;try{res=String(t.execute(u.input||{}))}catch(e){res=e.message;err=true}return{type:'tool_result',tool_use_id:u.id,content:res,is_error:err}})});
+ }
+ return 'Erledigt.';
+}
+// --- Jarvis spricht zurück ---
+let voiceOn=true;
+function speak(t){if(!voiceOn||!window.speechSynthesis)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='de-DE';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}}
+async function jarvis(cmd){
+ cmd=cmd.trim();if(!cmd||busy)return;
+ busy=true;js.disabled=true;say('Du',cmd);
+ const before=snap();let ans='';
+ const prompt=`Du bist Jarvis, der Assistent im 3D-Ingenieurprogramm „Trassenwerk 3D Jarvis“. Der Nutzer ist Ingenieur und spricht Deutsch. Setze seinen Befehl mit den Werkzeugen um (relative Angaben wie „4 Meter höher“ rechnest du aus dem aktuellen Wert aus). Fragen beantwortest du aus den Daten. Antworte danach in höchstens zwei kurzen deutschen Sätzen, was du getan hast oder was die Antwort ist. Geht etwas mit den Werkzeugen nicht, sag es kurz. Die Berechnung ist ein vereinfachtes Fachwerkmodell, kein Standsicherheitsnachweis.\n\nAktueller Zustand (JSON):\n${zustand()}\n\nBefehl: ${cmd}`;
+ try{
+  const sample=await use('sample');
+  if(sample){const r=await sample([...chat.slice(-6),{role:'user',content:prompt}],{tools:TOOLS,modelTier:'default',onText:({text})=>{if(text&&text!=='Thinking...')say('Jarvis',text)}});ans=(r.text||'Erledigt.').trim()}
+  else if(apiKey()){say('Jarvis','…');ans=(await viaAPI(prompt)).trim()||'Erledigt.'}
+  else ans=localCmd(cmd);
+  chat.push({role:'user',content:'Befehl: '+cmd},{role:'assistant',content:ans});
+ }catch(err){ans=err&&err.code==='not_granted'?'Ohne Freigabe kann ich keine Befehle ausführen.':err&&err.code==='rate_limited'?'Gerade zu viele Anfragen – bitte kurz warten.':'Das hat nicht geklappt: '+((err&&err.message)||'unbekannter Fehler')}
+ say('Jarvis',ans);if(!hasC())speak(ans);
+ const changed=snap()!==before&&snap()!==(hist[hi]&&hist[hi].s);
+ panel();rebuild(false);if(changed)record('Jarvis: '+cmd);
+ busy=false;js.disabled=false;jq.value='';
+}
+$('#jf').addEventListener('submit',e=>{e.preventDefault();jarvis(jq.value)});
+use('dictation').then(d=>{if(!d){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR||hasC())return;
+  const rec=new SR();rec.lang='de-DE';rec.interimResults=true;rec.continuous=false;let fin='';mic.hidden=false;
+  rec.onresult=e=>{let t='';fin='';for(const r of e.results){if(r.isFinal)fin+=r[0].transcript;else t+=r[0].transcript}jq.value=(fin+' '+t).trim()};
+  rec.onend=()=>{mic.classList.remove('on');const c=(fin||jq.value).trim();fin='';if(c)jarvis(c)};
+  rec.onerror=e=>{mic.classList.remove('on');if(e.error==='not-allowed')say('Jarvis','Mikrofon nicht erlaubt – bitte in Chrome zulassen.')};
+  mic.addEventListener('click',()=>{if(mic.classList.contains('on')){rec.stop();return}jq.value='';try{speechSynthesis.cancel()}catch(e){}try{rec.start();mic.classList.add('on')}catch(e){}});
+  return}dict=d;mic.hidden=false;let base='';
+ d.onPartial(({text})=>{jq.value=(base+' '+text).trim()});
+ d.onFinal(({text})=>{base=(base+' '+text).trim();jq.value=base});
+ d.onState(({state})=>{const on=state==='listening';mic.classList.toggle('on',on);if(!on&&base){const c=base;base='';jarvis(c)}});
+ mic.addEventListener('click',()=>{if(mic.classList.contains('on')){d.stop().catch(()=>{});return}base='';jq.value='';
+  d.start().catch(err=>{if(err&&err.code==='not_granted'){mic.hidden=true;say('Jarvis','Mikrofon nicht freigegeben – tippen geht weiterhin.')}})});
+}).catch(()=>{});
+
+function local(cmd){const c=cmd.toLowerCase(),n=+(c.match(/\d+/)||[1])[0];if(/zur(ü|ue)ck|r(ü|ue)ckg/.test(c))goto(hi-n);else if(/\bvor\b|wieder/.test(c))goto(hi+n)}
+
+// ---------- Handsteuerung (Kamera + MediaPipe Hands) ----------
+const hbtn=$('#hand'),hcv=$('#hcv'),hctx=hcv.getContext('2d'),hcur=$('#hcur'),hmsg=$('#hmsg'),stage=document.querySelector('.stage');
+let hands=null,hvid=null,hon=false,hstream=null;
+const msg=t=>{hmsg.textContent=t;hmsg.style.display=t?'block':'none'};
+const loadJS=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/';
+const sph=new THREE.Spherical(),off=new THREE.Vector3();
+function orbit(dx,dy,zoom){off.subVectors(cam.position,ctl.target);sph.setFromVector3(off);sph.theta-=dx*4;sph.phi=Math.min(3.0,Math.max(0.1,sph.phi-dy*3));sph.radius=Math.min(800,Math.max(3,sph.radius*zoom));off.setFromSpherical(sph);cam.position.copy(ctl.target).add(off);cam.lookAt(ctl.target)}
+const hs=[{},{}];
+function onHands(res){
+ hctx.save();hctx.scale(-1,1);hctx.drawImage(res.image,-320,0,320,240);hctx.restore();
+ const L=res.multiHandLandmarks||[];const r=stage.getBoundingClientRect();
+ const now=performance.now(),pinched=[];
+ L.forEach((h,k)=>{
+  hctx.fillStyle='#4fe3f4';h.forEach(p=>hctx.fillRect((1-p.x)*320-2,p.y*240-2,4,4));
+  const d=(a,b)=>Math.hypot(h[a].x-h[b].x,h[a].y-h[b].y),size=d(0,9);
+  const x=1-(h[4].x+h[8].x)/2,y=(h[4].y+h[8].y)/2,pin=d(4,8)<size*0.35,S=hs[k];
+  if(pin&&!S.pin){S.t0=now;S.x0=x;S.y0=y}
+  if(!pin&&S.pin&&now-S.t0<350&&Math.hypot(x-S.x0,y-S.y0)<0.03&&L.length===1){
+   ptr.set(x*2-1,-(y*2-1));ray.setFromCamera(ptr,cam);const hit=ray.intersectObjects(model.M.map(e=>e.o));st.sel=hit.length?hit[0].object.userData.e:null;draw();info()}
+  if(pin)pinched.push([x,y]);
+  if(pin&&S.pin&&L.length===1)orbit(x-S.x,y-S.y,1);
+  S.pin=pin;S.x=x;S.y=y;
+  if(k===0){hcur.style.display='block';hcur.style.left=x*r.width+'px';hcur.style.top=y*r.height+'px';hcur.classList.toggle('pinch',pin)}});
+ if(pinched.length===2){const dd=Math.hypot(pinched[0][0]-pinched[1][0],pinched[0][1]-pinched[1][1]);if(hs.dd)orbit(0,0,Math.min(1.1,Math.max(0.9,hs.dd/dd)));hs.dd=dd}else hs.dd=null;
+ for(let k=L.length;k<2;k++)hs[k]={};
+ if(!L.length)hcur.style.display='none';
+}
+async function handOn(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg('Keine Kamera verfügbar.');return}
+ msg('Kamera wird gestartet …');
+ try{hstream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480}})}
+ catch(e){msg('Kamera gesperrt. In der Claude-Vorschau geht das nicht – öffne die eigene Webseite (z. B. GitHub Pages).');setTimeout(()=>msg(''),6000);return}
+ try{if(!window.Hands){msg('Handerkennung wird geladen …');await loadJS(MP+'hands.js')}
+  if(!hands){hands=new Hands({locateFile:f=>MP+f});hands.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:0.6,minTrackingConfidence:0.5});hands.onResults(onHands)}}
+ catch(e){msg('Handerkennung konnte nicht geladen werden.');hstream.getTracks().forEach(t=>t.stop());return}
+ hvid=document.createElement('video');hvid.playsInline=true;hvid.muted=true;hvid.srcObject=hstream;await hvid.play();
+ hon=true;hbtn.classList.add('on');hbtn.textContent='✋ Hand an';hcv.style.display='block';
+ msg('Daumen + Zeigefinger zusammen und ziehen = drehen · kurz tippen = Stab wählen · zwei Hände = zoomen');setTimeout(()=>msg(''),6000);
+ const tick=async()=>{if(!hon)return;if(hvid.readyState>=2){try{await hands.send({image:hvid})}catch(e){}}requestAnimationFrame(tick)};tick();
+}
+function handOff(){hon=false;if(hstream)hstream.getTracks().forEach(t=>t.stop());hbtn.classList.remove('on');hbtn.textContent='✋ Hand';hcv.style.display='none';hcur.style.display='none'}
+hbtn.addEventListener('click',()=>hon?handOff():handOn());
+
+// offene Andockstelle für weitere Baukästen und Werkzeuge
+window.Trassenwerk3D={version:'0.1',profile:PROF,materialien:MAT,baukaesten:MODELS,einspielen:importJSON};
+
+P.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='keysave'){const v=$('#key').value.trim();try{v?localStorage.setItem(KK,v):localStorage.removeItem(KK)}catch(err){}$('#key').value='';$('#keymsg').textContent=v?'Schlüssel gespeichert – Jarvis nutzt jetzt die volle KI.':'Schlüssel entfernt.'}
+ if(b.dataset.voice){voiceOn=b.dataset.voice==='1';P.querySelectorAll('[data-voice]').forEach(x=>x.setAttribute('aria-pressed',x===b))}});
+$('#un').addEventListener('click',()=>goto(hi-1));
+$('#re').addEventListener('click',()=>goto(hi+1));
+document.addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.target.tagName==='TEXTAREA')return;const k=e.key.toLowerCase();
+ if(k==='z'&&!e.shiftKey){e.preventDefault();goto(hi-1)}else if(k==='y'||(k==='z'&&e.shiftKey)){e.preventDefault();goto(hi+1)}});
+window.Trassenwerk3D.jarvis=jarvis;
+window.Trassenwerk3D.verlauf={zurueck:(n=1)=>goto(hi-n),vor:(n=1)=>goto(hi+n),liste:()=>hist.map(h=>h.label)};
+panel();rebuild(true);record('Start: '+MODELS[st.m].t);
+}
+</script>
+</body>
+</html>
